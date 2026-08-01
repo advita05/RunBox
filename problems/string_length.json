@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello\n",
+    "expected": "5\n"
+  },
+  {
+    "input": "a\n",
+    "expected": "1\n"
+  },
+  {
+    "input": "programming contest\n",
+    "expected": "19\n"
+  },
+  {
+    "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n",
+    "expected": "50\n"
+  },
+  {
+    "input": "OpenAI\n",
+    "expected": "6\n"
+  },
+  {
+    "input": "singleword\n",
+    "expected": "10\n"
+  }
+]

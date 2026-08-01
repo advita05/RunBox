@@ -1,0 +1,26 @@
+[
+  {
+    "input": "4\n1 2 3 4\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "4\n4 3 2 1\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "3\n1 1 1\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "1\n5\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "4\n1 3 2 4\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "4\n-3 -1 0 2\n",
+    "expected": "YES\n"
+  }
+]

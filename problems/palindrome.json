@@ -1,0 +1,26 @@
+[
+  {
+    "input": "madam\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "hello\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "racecar\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "a\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abccba\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abc\n",
+    "expected": "NO\n"
+  }
+]

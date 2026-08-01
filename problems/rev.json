@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello\n",
+    "expected": "olleh\n"
+  },
+  {
+    "input": "racecar\n",
+    "expected": "racecar\n"
+  },
+  {
+    "input": "python\n",
+    "expected": "nohtyp\n"
+  },
+  {
+    "input": "a\n",
+    "expected": "a\n"
+  },
+  {
+    "input": "zzzz\n",
+    "expected": "zzzz\n"
+  },
+  {
+    "input": "OpenAI123\n",
+    "expected": "321IAnepO\n"
+  }
+]

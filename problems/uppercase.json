@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello\n",
+    "expected": "HELLO\n"
+  },
+  {
+    "input": "World123\n",
+    "expected": "WORLD123\n"
+  },
+  {
+    "input": "ALLCAPS\n",
+    "expected": "ALLCAPS\n"
+  },
+  {
+    "input": "MiXeD\n",
+    "expected": "MIXED\n"
+  },
+  {
+    "input": "python3\n",
+    "expected": "PYTHON3\n"
+  },
+  {
+    "input": "abc\n",
+    "expected": "ABC\n"
+  }
+]

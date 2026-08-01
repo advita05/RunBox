@@ -1,0 +1,26 @@
+[
+  {
+    "input": "2\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "4\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "17\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "1\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "97\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "100\n",
+    "expected": "NO\n"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "input": "aabbbcc\n",
+    "expected": "b 3\n"
+  },
+  {
+    "input": "hello\n",
+    "expected": "l 2\n"
+  },
+  {
+    "input": "zzzzy\n",
+    "expected": "z 4\n"
+  },
+  {
+    "input": "programming\n",
+    "expected": "g 2\n"
+  },
+  {
+    "input": "x\n",
+    "expected": "x 1\n"
+  },
+  {
+    "input": "banana\n",
+    "expected": "a 3\n"
+  }
+]

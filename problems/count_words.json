@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello world\n",
+    "expected": "2\n"
+  },
+  {
+    "input": "the quick brown fox\n",
+    "expected": "4\n"
+  },
+  {
+    "input": "single\n",
+    "expected": "1\n"
+  },
+  {
+    "input": "a b c d e\n",
+    "expected": "5\n"
+  },
+  {
+    "input": "  spaced   out words  \n",
+    "expected": "3\n"
+  },
+  {
+    "input": "one\n",
+    "expected": "1\n"
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "input": "listen\nsilent\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "hello\nworld\n",
+    "expected": "NO\n"
+  },
+  {
+    "input": "abc\ncab\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "aabbcc\nabcabc\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "a\na\n",
+    "expected": "YES\n"
+  },
+  {
+    "input": "abcd\nabce\n",
+    "expected": "NO\n"
+  }
+]

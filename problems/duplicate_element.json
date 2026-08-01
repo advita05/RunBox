@@ -1,0 +1,26 @@
+[
+  {
+    "input": "5\n1 2 3 2 4\n",
+    "expected": "2\n"
+  },
+  {
+    "input": "2\n5 5\n",
+    "expected": "5\n"
+  },
+  {
+    "input": "5\n1 2 3 4 3\n",
+    "expected": "3\n"
+  },
+  {
+    "input": "4\n7 8 9 7\n",
+    "expected": "7\n"
+  },
+  {
+    "input": "4\n10 20 30 20\n",
+    "expected": "20\n"
+  },
+  {
+    "input": "4\n1 1 2 3\n",
+    "expected": "1\n"
+  }
+]

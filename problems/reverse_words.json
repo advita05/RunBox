@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello world\n",
+    "expected": "world hello\n"
+  },
+  {
+    "input": "the sky is blue\n",
+    "expected": "blue is sky the\n"
+  },
+  {
+    "input": "a b c\n",
+    "expected": "c b a\n"
+  },
+  {
+    "input": "one two three four\n",
+    "expected": "four three two one\n"
+  },
+  {
+    "input": "python\n",
+    "expected": "python\n"
+  },
+  {
+    "input": "code fast run\n",
+    "expected": "run fast code\n"
+  }
+]

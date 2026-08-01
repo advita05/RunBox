@@ -1,0 +1,26 @@
+[
+  {
+    "input": "hello world\n",
+    "expected": "3\n"
+  },
+  {
+    "input": "aeiou\n",
+    "expected": "5\n"
+  },
+  {
+    "input": "xyz\n",
+    "expected": "0\n"
+  },
+  {
+    "input": "Programming\n",
+    "expected": "3\n"
+  },
+  {
+    "input": "AEIOU\n",
+    "expected": "5\n"
+  },
+  {
+    "input": "bcdfg\n",
+    "expected": "0\n"
+  }
+]

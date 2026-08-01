@@ -1,0 +1,26 @@
+[
+  {
+    "input": "1 2\n",
+    "expected": "3\n"
+  },
+  {
+    "input": "10 20\n",
+    "expected": "30\n"
+  },
+  {
+    "input": "-5 5\n",
+    "expected": "0\n"
+  },
+  {
+    "input": "100 200\n",
+    "expected": "300\n"
+  },
+  {
+    "input": "0 0\n",
+    "expected": "0\n"
+  },
+  {
+    "input": "999 1\n",
+    "expected": "1000\n"
+  }
+]
