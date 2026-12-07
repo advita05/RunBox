@@ -1,8 +1,8 @@
-
+import os
 import subprocess
 import time
-import os
 import uuid
+
 print(">>> judge.py loaded <<<", flush=True)
 IMAGES = {
     "Python": "runbox-python",
@@ -12,7 +12,7 @@ IMAGES = {
 
 
 def start_container(code_dir, language):
-    """Starts a long-lived container for this submission, mounting code_dir."""
+    """Starts an isolated container for this submission, mounting code_dir."""
     image = IMAGES.get(language)
     if image is None:
         return None, "Unsupported language"
@@ -26,19 +26,37 @@ def start_container(code_dir, language):
         "--rm",
         "--name",
         name,
+        "--network",
+        "none",
+        "--memory",
+        "256m",
+        "--memory-swap",
+        "256m",
+        "--cpus",
+        "1",
+        "--pids-limit",
+        "64",
+        "--security-opt",
+        "no-new-privileges:true",
+        "--cap-drop",
+        "ALL",
+        "--user",
+        "65534:65534",
+        "-e",
+        "HOME=/tmp",
         "-v",
         f"{code_dir}:/code",
         "-w",
         "/code",
         image,
         "sleep",
-        "300",  # safety net; we stop it explicitly when done
+        "300",  # safety net; stopped explicitly in finally
     ]
 
     result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     if result.returncode != 0:
-        return None, result.stderr.decode()
+        return None, result.stderr.decode("utf-8", errors="replace")
 
     return name, ""
 
@@ -47,72 +65,89 @@ def stop_container(name):
     if not name:
         return
     subprocess.run(
-        ["docker", "stop", "-t", "0", name],
+        ["docker", "rm", "-f", name],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
 
 
-def compile_code(container_name, filename, language):
+def compile_code(container_name, filename, language, timeout_sec=15):
     if language == "Python":
         return True, ""
-
     if language == "C++":
-        inner_cmd = f"g++ -std=c++17 -O2 {filename} -o program"
+        inner_args = ["g++", "-std=c++17", "-O2", filename, "-o", "program"]
     elif language == "Java":
-        inner_cmd = "javac Main.java"
+        inner_args = ["javac", "Main.java"]
     else:
         return False, "Unsupported language"
 
-    cmd = ["docker", "exec", container_name, "sh", "-c", inner_cmd]
+    cmd = ["docker", "exec", container_name, *inner_args]
 
-    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout_sec,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "Compilation timed out"
 
     if result.returncode != 0:
-        return False, result.stderr.decode()
+        return False, result.stderr.decode("utf-8", errors="replace")[:2000]
 
     return True, ""
 
 
 def run_single_test(container_name, filename, input_data, time_limit_sec, language):
     if language == "Python":
-        inner_cmd = f"python {filename}"
+        inner_args = ["python", filename]
     elif language == "C++":
-        inner_cmd = "./program"
+        inner_args = ["./program"]
     elif language == "Java":
-        inner_cmd = "java Main"
+        inner_args = ["java", "-Xmx200m", "Main"]
     else:
         return {"verdict": "RE", "output": "Unsupported language", "runtime_sec": 0}
 
-    cmd = ["docker", "exec", "-i", container_name, "sh", "-c", inner_cmd]
+    cmd = ["docker", "exec", "-i", container_name, *inner_args]
 
     start = time.time()
 
     try:
         result = subprocess.run(
             cmd,
-            input=input_data.encode(),
+            input=input_data.encode("utf-8"),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             timeout=time_limit_sec,
         )
     except subprocess.TimeoutExpired:
-        return {"verdict": "TLE", "output": "", "runtime_sec": time_limit_sec}
+        return {
+            "verdict": "TLE",
+            "output": "Time Limit Exceeded",
+            "runtime_sec": time_limit_sec,
+        }
 
     runtime = time.time() - start
 
     if result.returncode != 0:
+        stderr_text = result.stderr.decode("utf-8", errors="replace")[:2000]
         return {
             "verdict": "RE",
-            "output": result.stderr.decode(),
+            "output": stderr_text or f"Process exited with status {result.returncode}",
             "runtime_sec": runtime,
         }
 
-    return {"verdict": "RAN", "output": result.stdout.decode(), "runtime_sec": runtime}
+    return {
+        "verdict": "RAN",
+        "output": result.stdout.decode("utf-8", errors="replace"),
+        "runtime_sec": runtime,
+    }
 
 
 def normalize(s):
-    return "\n".join(line.rstrip() for line in s.rstrip().split("\n"))
+    return "\n".join(line.rstrip() for line in s.rstrip().splitlines())
+
 
 def judge(source_path, test_cases, language, time_limit_sec=2):
     print(">>> judge() called <<<", flush=True)
@@ -126,7 +161,7 @@ def judge(source_path, test_cases, language, time_limit_sec=2):
 
     if container_name is None:
         return {
-            "verdict": "CE",
+            "verdict": "RE",
             "results": [],
             "failed_on_test": None,
             "message": f"Failed to start sandbox: {err}",
@@ -147,9 +182,12 @@ def judge(source_path, test_cases, language, time_limit_sec=2):
             }
 
         results = []
+        overall_verdict = "AC"
+        first_failed_test = None
+        first_message = ""
+        max_runtime_ms = 0
 
         for i, case in enumerate(test_cases):
-            t4 = time.time()
             outcome = run_single_test(
                 container_name,
                 filename,
@@ -157,37 +195,42 @@ def judge(source_path, test_cases, language, time_limit_sec=2):
                 time_limit_sec,
                 language,
             )
-            t5 = time.time()
-            print(f"[TIMING] test {i}: {t5 - t4:.2f}s", flush=True)
+            runtime_ms = round(outcome.get("runtime_sec", 0) * 1000)
+            max_runtime_ms = max(max_runtime_ms, runtime_ms)
 
             if outcome["verdict"] != "RAN":
-                results.append({"test": i, **outcome})
-                return {
-                    "verdict": outcome["verdict"],
-                    "results": results,
-                    "failed_on_test": i,
-                }
-
-            actual = normalize(outcome["output"])
-            expected = normalize(case["expected"])
-
-            if actual == expected:
-                outcome["verdict"] = "AC"
+                case_verdict = outcome["verdict"]
+                case_msg = outcome.get("output", "")[:500]
             else:
-                outcome["verdict"] = "WA"
-                results.append({"test": i, **outcome})
-                return {
-                    "verdict": "WA",
-                    "results": results,
-                    "failed_on_test": i,
-                }
+                actual = normalize(outcome["output"])
+                expected = normalize(case["expected"])
+                if actual == expected:
+                    case_verdict = "AC"
+                    case_msg = ""
+                else:
+                    case_verdict = "WA"
+                    case_msg = f"Expected:\n{expected[:200]}\n\nGot:\n{actual[:200]}"
 
-            results.append({"test": i, **outcome})
+            if case_verdict != "AC" and overall_verdict == "AC":
+                overall_verdict = case_verdict
+                first_failed_test = i + 1
+                first_message = case_msg
+
+            results.append(
+                {
+                    "test": i + 1,
+                    "verdict": case_verdict,
+                    "runtime_ms": runtime_ms,
+                    "message": case_msg,
+                }
+            )
 
         return {
-            "verdict": "AC",
+            "verdict": overall_verdict,
             "results": results,
-            "failed_on_test": None,
+            "failed_on_test": first_failed_test,
+            "runtime_ms": max_runtime_ms,
+            "message": first_message,
         }
 
     finally:
