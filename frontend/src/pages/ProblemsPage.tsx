@@ -19,10 +19,7 @@ function Problems() {
 
   const fetchProblems = async () => {
     try {
-      const userId = localStorage.getItem("user_id");
-      const response = await api.get("/problems", {
-        params: userId ? { user_id: Number(userId) } : {},
-      });
+      const response = await api.get("/problems");
       setProblems(response.data);
     } catch (error) {
       console.error(error);
@@ -49,7 +46,7 @@ function Problems() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <Navbar />
 
-      <div className="max-w-3xl mx-auto mt-10 px-4">
+      <div className="max-w-3xl mx-auto mt-10 px-4 pb-12">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-6">
           Problem Set
         </h1>

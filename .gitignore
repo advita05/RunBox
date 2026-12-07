@@ -1,25 +1,19 @@
-# Python
 venv/
 __pycache__/
 *.pyc
 
-# Node
 node_modules/
 dist/
 .vite/
 
-# Database
 *.db
 *.sqlite3
 
-# Submissions (transient, not app code)
 worker/submissions/
 api/submissions/
 
-# Editor
 .vscode/
 
-# Env files (if you have any secrets/config)
 .env
 
 problems/
