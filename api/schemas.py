@@ -1,7 +1,6 @@
 from pydantic import BaseModel, EmailStr
 
 class SubmissionRequest(BaseModel):
-    user_id: int
     problem_name: str
     language: str
     code: str
@@ -16,3 +15,10 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     username: str
     password: str
+
+class HintRequest(BaseModel):
+    language: str
+    code: str
+    verdict: str | None = None
+    error_message: str | None = None
+    previous_hints: list[str] = []

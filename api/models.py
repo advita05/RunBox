@@ -1,16 +1,21 @@
 from sqlalchemy import Column, Integer, String, DateTime, Text
 from datetime import datetime
-from db import Base
+from database import Base
 
 class Submission(Base):
     __tablename__ = "submissions"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer)          
+    user_id = Column(Integer)
     problem_name = Column(String)
-    language = Column(String)          
+    language = Column(String)
     code = Column(String)
     verdict = Column(String, default="pending")
+    passed = Column(Integer, nullable=True)
+    total = Column(Integer, nullable=True)
+    message = Column(Text, nullable=True)
+    runtime_ms = Column(Integer, nullable=True)
+    test_results = Column(Text, nullable=True)  # JSON list of per-test results
     created_at = Column(DateTime, default=datetime.utcnow)
 
 class Problem(Base):
