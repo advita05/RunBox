@@ -20,6 +20,7 @@ api.interceptors.response.use(
       localStorage.removeItem("username");
       localStorage.removeItem("name");
       localStorage.removeItem("user_id");
+      localStorage.removeItem("is_admin");
       if (window.location.pathname !== "/login") {
         window.location.href = "/login";
       }

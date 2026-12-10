@@ -34,6 +34,7 @@ function Login() {
       localStorage.setItem("username", response.data.username);
       localStorage.setItem("name", response.data.name);
       localStorage.setItem("user_id", response.data.user_id.toString());
+      localStorage.setItem("is_admin", String(Boolean(response.data.is_admin)));
 
       navigate(redirectTo, { replace: true });
     } catch (error) {

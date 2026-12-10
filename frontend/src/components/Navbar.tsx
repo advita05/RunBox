@@ -6,6 +6,7 @@ function Navbar() {
   const token = localStorage.getItem("access_token");
   const username = localStorage.getItem("username");
   const isAuthenticated = Boolean(token && username);
+  const isAdmin = isAuthenticated && localStorage.getItem("is_admin") === "true";
 
   const [isDark, setIsDark] = useState(() => {
     const saved = localStorage.getItem("theme");
@@ -28,6 +29,7 @@ function Navbar() {
     localStorage.removeItem("username");
     localStorage.removeItem("name");
     localStorage.removeItem("user_id");
+    localStorage.removeItem("is_admin");
 
     navigate("/");
     window.location.reload();
@@ -56,6 +58,15 @@ function Navbar() {
             className="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
           >
             Submissions
+          </Link>
+        )}
+
+        {isAdmin && (
+          <Link
+            to="/admin"
+            className="text-sm font-medium text-purple-600 dark:text-purple-400 hover:underline"
+          >
+            Admin
           </Link>
         )}
       </div>

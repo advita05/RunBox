@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from redis import Redis
 from rq import Queue
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -20,8 +20,15 @@ sys.path.append(
 )
 
 from database import Base, SessionLocal, engine
-from models import Problem, Submission, User
-from schemas import HintRequest, LoginRequest, RegisterRequest, SubmissionRequest
+from models import Problem, Submission, TestCase, User
+from schemas import (
+    HintRequest,
+    LoginRequest,
+    ProblemUpsertRequest,
+    RegisterRequest,
+    SubmissionRequest,
+    UserRoleUpdateRequest,
+)
 from services.ai_hints import generate_hint
 from services.plagiarism import similarity_score
 
@@ -63,6 +70,11 @@ def ensure_schema():
         )
         conn.execute(
             text("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS test_results TEXT")
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE"
+            )
         )
 
 
@@ -159,6 +171,15 @@ def get_optional_current_user(
     return _decode_user_from_credentials(credentials, db)
 
 
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
+    return current_user
+
+
 @app.get("/")
 def read_root():
     return {"Message": "RunBox API is running!"}
@@ -231,6 +252,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         "username": user.username,
         "name": user.name,
         "user_id": user.id,
+        "is_admin": user.is_admin,
     }
 
 
@@ -242,6 +264,7 @@ def get_me(current_user: User = Depends(get_current_user)):
         "name": current_user.name,
         "email": current_user.email,
         "country": current_user.country,
+        "is_admin": current_user.is_admin,
     }
 
 
@@ -304,13 +327,24 @@ def submit_code(
     if payload.language not in {"Python", "C++", "Java"}:
         raise HTTPException(status_code=400, detail="Unsupported language")
 
-    problems_dir = os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "problems"
-    )
-    safe_problem_name = os.path.basename(payload.problem_name)
-    tests_path = os.path.join(problems_dir, f"{safe_problem_name}.json")
-    if safe_problem_name != payload.problem_name or not os.path.exists(tests_path):
+    problem = db.query(Problem).filter(Problem.id == payload.problem_name).first()
+    if problem is None:
         raise HTTPException(status_code=404, detail="Problem not found")
+
+    has_db_tests = (
+        db.query(TestCase.id)
+        .filter(TestCase.problem_id == payload.problem_name)
+        .first()
+        is not None
+    )
+    if not has_db_tests:
+        problems_dir = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "..", "problems"
+        )
+        safe_problem_name = os.path.basename(payload.problem_name)
+        tests_path = os.path.join(problems_dir, f"{safe_problem_name}.json")
+        if safe_problem_name != payload.problem_name or not os.path.exists(tests_path):
+            raise HTTPException(status_code=400, detail="Problem has no test cases configured")
 
     submission = Submission(
         user_id=current_user.id,
@@ -531,3 +565,229 @@ def check_plagiarism(
         "flagged": max_similarity >= 80.0,
         "matches": notable_matches,
     }
+
+
+@app.get("/admin/stats")
+def get_admin_stats(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    total_problems = db.query(func.count(Problem.id)).scalar() or 0
+    total_users = db.query(func.count(User.id)).scalar() or 0
+    total_submissions = db.query(func.count(Submission.id)).scalar() or 0
+    accepted_submissions = (
+        db.query(func.count(Submission.id))
+        .filter(Submission.verdict == "AC")
+        .scalar()
+        or 0
+    )
+    return {
+        "total_problems": total_problems,
+        "total_users": total_users,
+        "total_submissions": total_submissions,
+        "accepted_submissions": accepted_submissions,
+    }
+
+
+@app.get("/admin/problems")
+def admin_list_problems(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    tc_counts = dict(
+        db.query(TestCase.problem_id, func.count(TestCase.id))
+        .group_by(TestCase.problem_id)
+        .all()
+    )
+    sub_counts = dict(
+        db.query(Submission.problem_name, func.count(Submission.id))
+        .group_by(Submission.problem_name)
+        .all()
+    )
+    problems = db.query(Problem).order_by(Problem.id.asc()).all()
+    return [
+        {
+            "id": p.id,
+            "title": p.title,
+            "difficulty": p.difficulty,
+            "test_case_count": tc_counts.get(p.id, 0),
+            "submission_count": sub_counts.get(p.id, 0),
+        }
+        for p in problems
+    ]
+
+
+@app.get("/admin/problems/{problem_id}")
+def admin_get_problem(
+    problem_id: str,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    if problem is None:
+        raise HTTPException(status_code=404, detail="Problem not found")
+    test_cases = (
+        db.query(TestCase)
+        .filter(TestCase.problem_id == problem_id)
+        .order_by(TestCase.order_index.asc(), TestCase.id.asc())
+        .all()
+    )
+    return {
+        "id": problem.id,
+        "title": problem.title,
+        "difficulty": problem.difficulty,
+        "statement": problem.statement,
+        "sample_input": problem.sample_input,
+        "sample_output": problem.sample_output,
+        "test_cases": [
+            {"input": tc.input_data, "expected": tc.expected_output}
+            for tc in test_cases
+        ],
+    }
+
+
+def _validate_problem_payload(payload: ProblemUpsertRequest) -> str:
+    slug = payload.id.strip().lower()
+    if not slug or not all(ch.isalnum() or ch in {"_", "-"} for ch in slug):
+        raise HTTPException(
+            status_code=400,
+            detail="Problem ID/slug must contain only letters, numbers, '-' or '_'",
+        )
+    if not payload.title.strip() or not payload.statement.strip():
+        raise HTTPException(status_code=400, detail="Title and statement are required")
+    if payload.difficulty not in {"Easy", "Medium", "Hard"}:
+        raise HTTPException(
+            status_code=400, detail="Difficulty must be Easy, Medium, or Hard"
+        )
+    if not payload.test_cases:
+        raise HTTPException(
+            status_code=400, detail="At least one test case is required"
+        )
+    return slug
+
+
+@app.post("/admin/problems", status_code=status.HTTP_201_CREATED)
+def admin_create_problem(
+    payload: ProblemUpsertRequest,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    slug = _validate_problem_payload(payload)
+    if db.query(Problem).filter(Problem.id == slug).first() is not None:
+        raise HTTPException(status_code=400, detail="Problem ID already exists")
+
+    problem = Problem(
+        id=slug,
+        title=payload.title.strip(),
+        difficulty=payload.difficulty,
+        statement=payload.statement.strip(),
+        sample_input=payload.sample_input,
+        sample_output=payload.sample_output,
+    )
+    db.add(problem)
+    db.flush()
+
+    for idx, tc in enumerate(payload.test_cases):
+        db.add(
+            TestCase(
+                problem_id=slug,
+                input_data=tc.input,
+                expected_output=tc.expected,
+                order_index=idx,
+            )
+        )
+    db.commit()
+    return {"id": slug, "message": "Problem created"}
+
+
+@app.put("/admin/problems/{problem_id}")
+def admin_update_problem(
+    problem_id: str,
+    payload: ProblemUpsertRequest,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    if problem is None:
+        raise HTTPException(status_code=404, detail="Problem not found")
+
+    _validate_problem_payload(payload)
+    problem.title = payload.title.strip()
+    problem.difficulty = payload.difficulty
+    problem.statement = payload.statement.strip()
+    problem.sample_input = payload.sample_input
+    problem.sample_output = payload.sample_output
+
+    db.query(TestCase).filter(TestCase.problem_id == problem_id).delete()
+    for idx, tc in enumerate(payload.test_cases):
+        db.add(
+            TestCase(
+                problem_id=problem_id,
+                input_data=tc.input,
+                expected_output=tc.expected,
+                order_index=idx,
+            )
+        )
+    db.commit()
+    return {"id": problem_id, "message": "Problem updated"}
+
+
+@app.delete("/admin/problems/{problem_id}")
+def admin_delete_problem(
+    problem_id: str,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    problem = db.query(Problem).filter(Problem.id == problem_id).first()
+    if problem is None:
+        raise HTTPException(status_code=404, detail="Problem not found")
+
+    db.query(TestCase).filter(TestCase.problem_id == problem_id).delete()
+    db.delete(problem)
+    db.commit()
+    return {"id": problem_id, "message": "Problem deleted"}
+
+
+@app.get("/admin/users")
+def admin_list_users(
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+):
+    sub_counts = dict(
+        db.query(Submission.user_id, func.count(Submission.id))
+        .group_by(Submission.user_id)
+        .all()
+    )
+    users = db.query(User).order_by(User.id.asc()).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "name": u.name,
+            "email": u.email,
+            "country": u.country,
+            "is_admin": u.is_admin,
+            "submission_count": sub_counts.get(u.id, 0),
+            "created_at": u.created_at,
+        }
+        for u in users
+    ]
+
+
+@app.patch("/admin/users/{user_id}/role")
+def admin_update_user_role(
+    user_id: int,
+    payload: UserRoleUpdateRequest,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_admin),
+):
+    if user_id == current_admin.id and not payload.is_admin:
+        raise HTTPException(
+            status_code=400, detail="Cannot revoke your own admin role"
+        )
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.is_admin = payload.is_admin
+    db.commit()
+    return {"id": user.id, "is_admin": user.is_admin}
