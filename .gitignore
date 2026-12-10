@@ -9,11 +9,11 @@ dist/
 *.db
 *.sqlite3
 
-worker/submissions/
-api/submissions/
+backend/worker/submissions/
+backend/api/submissions/
 
 .vscode/
 
 .env
 
-problems/
+backend/problems/
